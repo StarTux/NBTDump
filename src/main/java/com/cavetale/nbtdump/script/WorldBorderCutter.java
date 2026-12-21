@@ -6,21 +6,21 @@ import com.cavetale.nbtdump.region.WorldFolder;
 import com.github.steveice10.opennbt.NBTIO;
 import com.github.steveice10.opennbt.conversion.ConverterRegistry;
 import java.io.File;
+import java.io.IOException;
 import java.util.Map;
 
 public final class WorldBorderCutter {
-    @SuppressWarnings("unchecked")
     public static void run(final File worldFolder, final int padding, final boolean simulate) throws Exception {
-        final File levelDatFile = new File(worldFolder, "level.dat");
-        if (!levelDatFile.exists()) {
-            System.err.println("Level dat not found: " + levelDatFile);
+        final File regionFolder = WorldFolder.findRegionFolder(worldFolder);
+        if (regionFolder == null) {
+            System.err.println("Region folder not found: " + worldFolder);
             return;
         }
-        final Map<String, Object> level = (Map<String, Object>) ConverterRegistry.convertToValue(NBTIO.readFile(levelDatFile, true, false));
-        final Map<String, Object> levelData = (Map<String, Object>) level.get("Data");
-        final double centerX = (Double) levelData.get("BorderCenterX");
-        final double centerZ = (Double) levelData.get("BorderCenterZ");
-        final double size = (Double) levelData.get("BorderSize");
+        final WorldBorder worldBorder = readWorldBorder(worldFolder, regionFolder);
+        if (worldBorder == null) return;
+        final double centerX = worldBorder.centerX();
+        final double centerZ = worldBorder.centerZ();
+        final double size = worldBorder.size();
         System.out.println("Center " + centerX + " " + centerZ);
         System.out.println("Size " + size);
         System.out.println("Simulate " + simulate);
@@ -41,11 +41,6 @@ public final class WorldBorderCutter {
         final int eastRegion = eastChunk >> 5;
         final int northRegion = northChunk >> 5;
         final int southRegion = southChunk >> 5;
-        final File regionFolder = WorldFolder.findRegionFolder(worldFolder);
-        if (regionFolder == null) {
-            System.err.println("Region folder not found: " + worldFolder);
-            return;
-        }
         System.out.println("Using region folder: " + regionFolder);
         int deletedRegionFiles = 0;
         int erasedChunks = 0;
@@ -88,6 +83,39 @@ public final class WorldBorderCutter {
         }
         System.out.println("Done. Deleted " + deletedRegionFiles + " region files and erased " + erasedChunks + " chunks");
     }
+
+    /**
+     * Read the world border.  Current versions store it in the data
+     * folder next to the region folder, older ones in level.dat.
+     * @return the world border, or null if it was not found
+     */
+    @SuppressWarnings("unchecked")
+    private static WorldBorder readWorldBorder(final File worldFolder, final File regionFolder) throws IOException {
+        final File borderFile = new File(regionFolder.getParentFile(), "data/world_border.dat");
+        if (borderFile.exists()) {
+            final Map<String, Object> root = (Map<String, Object>) ConverterRegistry.convertToValue(NBTIO.readFile(borderFile, true, false));
+            final Map<String, Object> data = (Map<String, Object>) root.get("data");
+            return new WorldBorder(((Number) data.get("center_x")).doubleValue(),
+                                   ((Number) data.get("center_z")).doubleValue(),
+                                   ((Number) data.get("size")).doubleValue());
+        }
+        final File levelDatFile = new File(worldFolder, "level.dat");
+        if (!levelDatFile.exists()) {
+            System.err.println("World border not found: " + borderFile + ", " + levelDatFile);
+            return null;
+        }
+        final Map<String, Object> level = (Map<String, Object>) ConverterRegistry.convertToValue(NBTIO.readFile(levelDatFile, true, false));
+        final Map<String, Object> levelData = (Map<String, Object>) level.get("Data");
+        if (!(levelData.get("BorderSize") instanceof Number size)) {
+            System.err.println("World border not found: " + borderFile + ", " + levelDatFile);
+            return null;
+        }
+        return new WorldBorder(((Number) levelData.get("BorderCenterX")).doubleValue(),
+                               ((Number) levelData.get("BorderCenterZ")).doubleValue(),
+                               size.doubleValue());
+    }
+
+    private record WorldBorder(double centerX, double centerZ, double size) { }
 
     private WorldBorderCutter() { }
 }
