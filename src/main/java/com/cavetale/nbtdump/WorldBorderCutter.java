@@ -1,10 +1,11 @@
 package com.cavetale.nbtdump;
 
 import com.cavetale.nbtdump.region.RandomAccessRegionFile;
+import com.cavetale.nbtdump.region.RegionFileName;
+import com.cavetale.nbtdump.region.WorldFolder;
 import com.github.steveice10.opennbt.NBTIO;
 import com.github.steveice10.opennbt.conversion.ConverterRegistry;
 import java.io.File;
-import java.util.List;
 import java.util.Map;
 
 public final class WorldBorderCutter {
@@ -40,14 +41,7 @@ public final class WorldBorderCutter {
         final int eastRegion = eastChunk >> 5;
         final int northRegion = northChunk >> 5;
         final int southRegion = southChunk >> 5;
-        File regionFolder = null;
-        for (String path : List.of("region", "DIM1/region", "DIM-1/region")) {
-            final File folder = new File(worldFolder, path);
-            if (folder.exists()) {
-                regionFolder = folder;
-                break;
-            }
-        }
+        final File regionFolder = WorldFolder.findRegionFolder(worldFolder);
         if (regionFolder == null) {
             System.err.println("Region folder not found: " + worldFolder);
             return;
@@ -55,12 +49,10 @@ public final class WorldBorderCutter {
         System.out.println("Using region folder: " + regionFolder);
         int deletedRegionFiles = 0;
         int erasedChunks = 0;
-        for (File regionFile : regionFolder.listFiles()) {
-            final String name = regionFile.getName();
-            if (!name.startsWith("r.") || !name.endsWith(".mca")) continue;
-            final String[] tokens = name.split("\\.", 4);
-            final int regionX = Integer.parseInt(tokens[1]);
-            final int regionZ = Integer.parseInt(tokens[2]);
+        for (File regionFile : WorldFolder.listRegionFiles(regionFolder)) {
+            final RegionFileName name = RegionFileName.parse(regionFile.getName());
+            final int regionX = name.regionX();
+            final int regionZ = name.regionZ();
             if (regionX > westRegion && regionX < eastRegion && regionZ > northRegion && regionZ < southRegion) {
                 continue;
             }

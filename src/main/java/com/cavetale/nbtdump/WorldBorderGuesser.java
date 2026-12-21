@@ -1,6 +1,7 @@
 package com.cavetale.nbtdump;
 
 import com.cavetale.nbtdump.region.RandomAccessRegionFile;
+import com.cavetale.nbtdump.region.WorldFolder;
 import com.github.steveice10.opennbt.conversion.ConverterRegistry;
 import com.github.steveice10.opennbt.tag.builtin.Tag;
 import java.io.File;
@@ -10,14 +11,7 @@ import java.util.Map;
 public final class WorldBorderGuesser {
     @SuppressWarnings("unchecked")
     public static void guessWorldBorder(File worldFolder) throws Exception {
-        File regionFolder = null;
-        for (String path : List.of("region", "DIM1/region", "DIM-1/region")) {
-            final File folder = new File(worldFolder, path);
-            if (folder.exists()) {
-                regionFolder = folder;
-                break;
-            }
-        }
+        final File regionFolder = WorldFolder.findRegionFolder(worldFolder);
         if (regionFolder == null) {
             System.err.println("Region folder not found: " + worldFolder);
             return;
@@ -31,13 +25,10 @@ public final class WorldBorderGuesser {
         Vec2i eastmost = new Vec2i(east, 0);
         Vec2i northmost = new Vec2i(0, north);
         Vec2i southmost = new Vec2i(0, south);
-        for (File regionFile : regionFolder.listFiles()) {
-            final String name = regionFile.getName();
-            if (!name.startsWith("r.") || !name.endsWith(".mca")) continue;
-            final String[] tokens = name.split("\\.", 4);
-            final int regionX = Integer.parseInt(tokens[1]);
-            final int regionZ = Integer.parseInt(tokens[2]);
+        for (File regionFile : WorldFolder.listRegionFiles(regionFolder)) {
             try (RandomAccessRegionFile region = new RandomAccessRegionFile(regionFile, "r")) {
+                final int regionX = region.getRegionX();
+                final int regionZ = region.getRegionZ();
                 if (region.isEmpty()) {
                     System.err.println(regionFile + ": File is empty");
                     continue;

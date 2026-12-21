@@ -22,20 +22,12 @@ public final class RandomAccessRegionFile implements RegionFileHeader, AutoClose
     private final RandomAccessFile raf;
 
     public RandomAccessRegionFile(final File file, final String mode) throws FileNotFoundException {
-        final String filename = file.getName();
-        final String[] tokens = filename.split("\\.", 4);
-        if (tokens.length != 4) {
-            throw new IllegalArgumentException("filename=" + filename);
+        final RegionFileName name = RegionFileName.parse(file.getName());
+        if (name == null) {
+            throw new IllegalArgumentException("filename=" + file.getName());
         }
-        if (!"r".equals(tokens[0]) || !"mca".equals(tokens[3])) {
-            throw new IllegalArgumentException("filename=" + filename);
-        }
-        try {
-            this.regionX = Integer.parseInt(tokens[1]);
-            this.regionZ = Integer.parseInt(tokens[2]);
-        } catch (NumberFormatException nfe) {
-            throw new IllegalArgumentException("filename=" + filename, nfe);
-        }
+        this.regionX = name.regionX();
+        this.regionZ = name.regionZ();
         this.file = file;
         this.raf = new RandomAccessFile(file, mode);
     }
