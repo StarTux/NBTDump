@@ -92,8 +92,14 @@ final class StructureFinder {
                                 if (tag == null) continue;
                                 chunksPerRegion += 1;
                                 Map<String, Object> chunkTag = (Map<String, Object>) ConverterRegistry.convertToValue(tag);
-                                final int xPos = ((Number) chunkTag.get("xPos")).intValue();
-                                final int zPos = ((Number) chunkTag.get("zPos")).intValue();
+                                if (!(chunkTag.get("xPos") instanceof Number xPosNumber)
+                                    || !(chunkTag.get("zPos") instanceof Number zPosNumber)) {
+                                    System.err.println(file + ": Chunk " + x + " " + z + ": Missing xPos or zPos,"
+                                                       + " DataVersion=" + chunkTag.get("DataVersion"));
+                                    continue;
+                                }
+                                final int xPos = xPosNumber.intValue();
+                                final int zPos = zPosNumber.intValue();
                                 Map<String, Object> structuresMap = (Map<String, Object>) chunkTag.get("structures");
                                 if (structuresMap != null) {
                                     Map<String, Object> starts = (Map<String, Object>) structuresMap.get("starts");
