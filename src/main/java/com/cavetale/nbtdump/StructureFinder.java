@@ -83,7 +83,9 @@ final class StructureFinder {
                             for (int x = 0; x < 32; x += 1) {
                                 Tag tag;
                                 try {
-                                    tag = Main.getAnvilTag(raf, x, z);
+                                    final int location = Main.getChunkLocation(raf, x, z);
+                                    if (location == 0) continue;
+                                    tag = Main.getAnvilTag(raf, location);
                                 } catch (IOException ioe) {
                                     continue;
                                 }
