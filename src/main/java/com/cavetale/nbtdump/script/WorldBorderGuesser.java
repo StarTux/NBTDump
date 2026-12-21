@@ -50,8 +50,7 @@ public final class WorldBorderGuesser {
                                 chunkIsEmpty = false;
                                 break;
                             }
-                            final Map<String, Object> paletteEntry = (Map<String, Object>) palette.get(0);
-                            if (!"minecraft:air".equals(paletteEntry.get("Name"))) {
+                            if (!"minecraft:air".equals(getBlockName(palette.get(0)))) {
                                 chunkIsEmpty = false;
                                 break;
                             }
@@ -99,6 +98,23 @@ public final class WorldBorderGuesser {
         System.out.println(" east: " + eastmost + " " + eastmost.toBlock());
         System.out.println(" north: " + northmost + " " + northmost.toBlock());
         System.out.println(" south: " + southmost + " " + southmost.toBlock());
+    }
+
+    /**
+     * Get the block name of a palette entry.  Older versions store a
+     * compound with Name and Properties.  In 26.x, blocks without
+     * properties are a plain string, others a compound with id and
+     * properties.  Strings in a list which also contains compounds
+     * are wrapped in a compound with an empty key.
+     */
+    @SuppressWarnings("unchecked")
+    private static Object getBlockName(final Object paletteEntry) {
+        if (!(paletteEntry instanceof Map)) return paletteEntry;
+        final Map<String, Object> map = (Map<String, Object>) paletteEntry;
+        for (String key : List.of("Name", "id", "")) {
+            if (map.containsKey(key)) return map.get(key);
+        }
+        return null;
     }
 
     private record Vec2i(int x, int z) {
