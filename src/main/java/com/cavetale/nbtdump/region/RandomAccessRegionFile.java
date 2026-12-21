@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.RandomAccessFile;
 import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.InflaterInputStream;
 
@@ -16,6 +17,8 @@ import java.util.zip.InflaterInputStream;
  * A region file with an underlying random access file.
  */
 public final class RandomAccessRegionFile implements RegionFileHeader, AutoCloseable {
+    /** Compression type flag for chunks stored in an external .mcc file. */
+    private static final int EXTERNAL_FLAG = 0x80;
     private final File file;
     private final int regionX;
     private final int regionZ;
@@ -96,7 +99,8 @@ public final class RandomAccessRegionFile implements RegionFileHeader, AutoClose
     }
 
     /**
-     * Read and decompress the tag of a chunk.
+     * Read and decompress the tag of a chunk.  Oversized chunks are
+     * read from their external .mcc file.
      * @return the tag, or null if the chunk does not exist or its
      *   data are cut short
      */
@@ -104,28 +108,37 @@ public final class RandomAccessRegionFile implements RegionFileHeader, AutoClose
         final int location = readChunkLocation(x, z);
         if (location == 0) return null;
         raf.seek(RegionFileHeader.locationToOffset(location) * KIB);
-        final int length = raf.readInt();
-        final int compressionType = (int) raf.readByte();
-        final byte[] compressed = new byte[length];
-        int read = 0;
-        while (read < length) {
-            try {
-                final int res = raf.read(compressed, read, length - read);
-                if (res < 0) return null;
-                read += res;
-            } catch (Exception e) {
-                System.err.println("read=" + read + " length=" + length);
-                e.printStackTrace();
-                return null;
+        // The length includes the compression type byte
+        final int length = raf.readInt() - 1;
+        final int compressionType = raf.readUnsignedByte();
+        final byte[] compressed;
+        if ((compressionType & EXTERNAL_FLAG) != 0) {
+            final File externalFile = new File(file.getParentFile(),
+                                               "c." + (regionX * 32 + x) + "." + (regionZ * 32 + z) + ".mcc");
+            compressed = Files.readAllBytes(externalFile.toPath());
+        } else {
+            compressed = new byte[length];
+            int read = 0;
+            while (read < length) {
+                try {
+                    final int res = raf.read(compressed, read, length - read);
+                    if (res < 0) return null;
+                    read += res;
+                } catch (Exception e) {
+                    System.err.println("read=" + read + " length=" + length);
+                    e.printStackTrace();
+                    return null;
+                }
             }
         }
-        InputStream inp = new ByteArrayInputStream(compressed);
-        if (compressionType == 1) {
-            inp = new GZIPInputStream(inp);
-        } else if (compressionType == 2) {
-            inp = new InflaterInputStream(inp);
-        }
-        return NBTIO.readTag(inp);
+        final InputStream inp = new ByteArrayInputStream(compressed);
+        return switch (compressionType & ~EXTERNAL_FLAG) {
+        case 1 -> NBTIO.readTag(new GZIPInputStream(inp));
+        case 2 -> NBTIO.readTag(new InflaterInputStream(inp));
+        case 3 -> NBTIO.readTag(inp);
+        default -> throw new IOException("Unsupported compression type " + compressionType
+                                         + " in chunk " + x + " " + z + " of " + file);
+        };
     }
 
     /**
