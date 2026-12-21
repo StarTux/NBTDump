@@ -85,13 +85,17 @@ public final class WorldBorderCutter {
     }
 
     /**
-     * Read the world border.  Current versions store it in the data
-     * folder next to the region folder, older ones in level.dat.
+     * Read the world border.  Recent versions store it in the data
+     * folder next to the region folder, in 26.x in its minecraft
+     * subfolder, older ones in level.dat.
      * @return the world border, or null if it was not found
      */
     @SuppressWarnings("unchecked")
     private static WorldBorder readWorldBorder(final File worldFolder, final File regionFolder) throws IOException {
-        final File borderFile = new File(regionFolder.getParentFile(), "data/world_border.dat");
+        File borderFile = new File(regionFolder.getParentFile(), "data/minecraft/world_border.dat");
+        if (!borderFile.exists()) {
+            borderFile = new File(regionFolder.getParentFile(), "data/world_border.dat");
+        }
         if (borderFile.exists()) {
             final Map<String, Object> root = (Map<String, Object>) ConverterRegistry.convertToValue(NBTIO.readFile(borderFile, true, false));
             final Map<String, Object> data = (Map<String, Object>) root.get("data");
