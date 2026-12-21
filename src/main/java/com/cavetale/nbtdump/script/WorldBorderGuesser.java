@@ -1,4 +1,4 @@
-package com.cavetale.nbtdump;
+package com.cavetale.nbtdump.script;
 
 import com.cavetale.nbtdump.region.RandomAccessRegionFile;
 import com.cavetale.nbtdump.region.WorldFolder;
@@ -10,7 +10,7 @@ import java.util.Map;
 
 public final class WorldBorderGuesser {
     @SuppressWarnings("unchecked")
-    public static void guessWorldBorder(File worldFolder) throws Exception {
+    public static void run(final File worldFolder) throws Exception {
         final File regionFolder = WorldFolder.findRegionFolder(worldFolder);
         if (regionFolder == null) {
             System.err.println("Region folder not found: " + worldFolder);

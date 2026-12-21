@@ -1,4 +1,4 @@
-package com.cavetale.nbtdump;
+package com.cavetale.nbtdump.script;
 
 import com.cavetale.nbtdump.region.RandomAccessRegionFile;
 import com.cavetale.nbtdump.region.WorldFolder;
@@ -18,9 +18,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-final class StructureFinder {
+public final class StructureFinder {
     @SuppressWarnings("unchecked")
-    static void findStructures(File worldFolder) throws Exception {
+    public static void run(final File worldFolder) throws Exception {
         File databaseFile = new File(worldFolder, "structures.db");
         Class.forName("org.sqlite.JDBC");
         int regionFileCount = 0;

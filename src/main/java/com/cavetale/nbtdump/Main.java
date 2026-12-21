@@ -1,6 +1,10 @@
 package com.cavetale.nbtdump;
 
 import com.cavetale.nbtdump.region.RandomAccessRegionFile;
+import com.cavetale.nbtdump.script.RegionFileDebugger;
+import com.cavetale.nbtdump.script.StructureFinder;
+import com.cavetale.nbtdump.script.WorldBorderCutter;
+import com.cavetale.nbtdump.script.WorldBorderGuesser;
 import com.github.steveice10.opennbt.NBTIO;
 import com.github.steveice10.opennbt.conversion.ConverterRegistry;
 import com.github.steveice10.opennbt.tag.builtin.Tag;
@@ -86,13 +90,13 @@ public final class Main {
             return;
         }
         if (flags.structures != null) {
-            StructureFinder.findStructures(new File(flags.structures));
+            StructureFinder.run(new File(flags.structures));
         } else if (flags.guessWorldBorder != null) {
-            WorldBorderGuesser.guessWorldBorder(new File(flags.guessWorldBorder));
+            WorldBorderGuesser.run(new File(flags.guessWorldBorder));
         } else if (flags.cutWorldBorder != null) {
-            WorldBorderCutter.cutWorldBorder(new File(flags.cutWorldBorder), flags.cutWorldBorderPadding, flags.simulate);
+            WorldBorderCutter.run(new File(flags.cutWorldBorder), flags.cutWorldBorderPadding, flags.simulate);
         } else if (flags.debugRegionFile != null) {
-            new RandomAccessRegionFile(new File(flags.debugRegionFile), "r").debug();
+            RegionFileDebugger.run(new File(flags.debugRegionFile));
         } else {
             printTag(flags);
         }

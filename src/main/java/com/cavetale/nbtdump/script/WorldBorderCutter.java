@@ -1,4 +1,4 @@
-package com.cavetale.nbtdump;
+package com.cavetale.nbtdump.script;
 
 import com.cavetale.nbtdump.region.RandomAccessRegionFile;
 import com.cavetale.nbtdump.region.RegionFileName;
@@ -10,7 +10,7 @@ import java.util.Map;
 
 public final class WorldBorderCutter {
     @SuppressWarnings("unchecked")
-    public static void cutWorldBorder(File worldFolder, int padding, boolean simulate) throws Exception {
+    public static void run(final File worldFolder, final int padding, final boolean simulate) throws Exception {
         final File levelDatFile = new File(worldFolder, "level.dat");
         if (!levelDatFile.exists()) {
             System.err.println("Level dat not found: " + levelDatFile);
