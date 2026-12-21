@@ -136,8 +136,7 @@ public final class RandomAccessRegionFile implements RegionFileHeader, AutoClose
         case 1 -> NBTIO.readTag(new GZIPInputStream(inp));
         case 2 -> NBTIO.readTag(new InflaterInputStream(inp));
         case 3 -> NBTIO.readTag(inp);
-        default -> throw new IOException("Unsupported compression type " + compressionType
-                                         + " in chunk " + x + " " + z + " of " + file);
+        default -> throw new IOException("Unsupported compression type " + compressionType);
         };
     }
 

@@ -162,6 +162,7 @@ public final class StructureFinder {
         try {
             tag = region.readChunkTag(x, z);
         } catch (IOException ioe) {
+            System.err.println(region.getFile() + ": Chunk " + x + " " + z + ": " + ioe);
             return null;
         }
         if (tag == null) return null;
