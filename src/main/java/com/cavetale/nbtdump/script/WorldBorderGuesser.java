@@ -43,6 +43,8 @@ public final class WorldBorderGuesser {
                         for (int i = 0; i < sections.size(); i += 1) {
                             final Map<String, Object> section = (Map<String, Object>) sections.get(i);
                             final Map<String, Object> blockStates = (Map<String, Object>) section.get("block_states");
+                            // Sections below and above the world only store light
+                            if (blockStates == null) continue;
                             final List<Object> palette = (List<Object>) blockStates.get("palette");
                             if (palette.size() > 1) {
                                 chunkIsEmpty = false;
