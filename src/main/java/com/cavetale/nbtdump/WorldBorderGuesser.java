@@ -1,8 +1,9 @@
 package com.cavetale.nbtdump;
 
+import com.cavetale.nbtdump.region.RandomAccessRegionFile;
 import com.github.steveice10.opennbt.conversion.ConverterRegistry;
+import com.github.steveice10.opennbt.tag.builtin.Tag;
 import java.io.File;
-import java.io.RandomAccessFile;
 import java.util.List;
 import java.util.Map;
 
@@ -36,17 +37,17 @@ public final class WorldBorderGuesser {
             final String[] tokens = name.split("\\.", 4);
             final int regionX = Integer.parseInt(tokens[1]);
             final int regionZ = Integer.parseInt(tokens[2]);
-            try (RandomAccessFile raf = new RandomAccessFile(regionFile, "r")) {
-                if (raf.length() == 0L) {
+            try (RandomAccessRegionFile region = new RandomAccessRegionFile(regionFile, "r")) {
+                if (region.isEmpty()) {
                     System.err.println(regionFile + ": File is empty");
                     continue;
                 }
                 for (int z = 0; z < 32; z += 1) {
                     for (int x = 0; x < 32; x += 1) {
-                        final int location = Main.getChunkLocation(raf, x, z);
-                        if (location == 0) continue;
+                        final Tag chunkTag = region.readChunkTag(x, z);
+                        if (chunkTag == null) continue;
                         boolean chunkIsEmpty = true;
-                        final Map<String, Object> tag = (Map<String, Object>) ConverterRegistry.convertToValue(Main.getAnvilTag(raf, x, z));
+                        final Map<String, Object> tag = (Map<String, Object>) ConverterRegistry.convertToValue(chunkTag);
                         final List<Object> sections = (List<Object>) tag.get("sections");
                         for (int i = 0; i < sections.size(); i += 1) {
                             final Map<String, Object> section = (Map<String, Object>) sections.get(i);

@@ -6,12 +6,9 @@ import com.github.steveice10.opennbt.conversion.ConverterRegistry;
 import com.github.steveice10.opennbt.tag.builtin.Tag;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import java.io.ByteArrayInputStream;
 import java.io.File;
-import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintStream;
-import java.io.RandomAccessFile;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -20,7 +17,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.zip.GZIPInputStream;
-import java.util.zip.InflaterInputStream;
 
 public final class Main {
     private Main() { }
@@ -120,27 +116,20 @@ public final class Main {
                     Tag tag = NBTIO.readFile(file, gzip, littleEndian);
                     printTag(out, tag, flags);
                 } else if (path.endsWith(".mca")) {
-                    RandomAccessFile raf = new RandomAccessFile(file, "r");
-                    if (raf.length() == 0L) {
-                        System.err.println(path + ": File is empty");
-                        continue;
-                    }
-                    if (flags.chunkSpecified) {
-                        Tag tag = getAnvilTag(raf, flags.chunkX, flags.chunkZ);
-                        printTag(out, tag, flags);
-                    } else {
-                        for (int z = 0; z < 32; z += 1) {
-                            for (int x = 0; x < 32; x += 1) {
-                                int location;
-                                try {
-                                    location = getChunkLocation(raf, x, z);
-                                } catch (IOException ioe) {
-                                    System.err.println(path + ": Chunk location failed: " + x + " " + z);
-                                    continue;
+                    try (RandomAccessRegionFile region = new RandomAccessRegionFile(file, "r")) {
+                        if (region.isEmpty()) {
+                            System.err.println(path + ": File is empty");
+                            continue;
+                        }
+                        if (flags.chunkSpecified) {
+                            final Tag tag = region.readChunkTag(flags.chunkX, flags.chunkZ);
+                            printTag(out, tag, flags);
+                        } else {
+                            for (int z = 0; z < 32; z += 1) {
+                                for (int x = 0; x < 32; x += 1) {
+                                    final Tag tag = region.readChunkTag(x, z);
+                                    printTag(out, tag, flags, (flags.printChunkCoords ? x + "," + z + "," : ""));
                                 }
-                                if (location == 0) continue;
-                                Tag tag = getAnvilTag(raf, x, z);
-                                printTag(out, tag, flags, (flags.printChunkCoords ? x + "," + z + "," : ""));
                             }
                         }
                     }
@@ -230,53 +219,6 @@ public final class Main {
         } else {
             return null;
         }
-    }
-
-    static int getChunkLocation(RandomAccessFile raf, int chunkX, int chunkZ) throws IOException {
-        long offset = 4L * (long) (chunkX + chunkZ * 32);
-        raf.seek(offset);
-        int location = raf.readInt();
-        return location;
-    }
-
-    static int getOffset(int location) {
-        return (location & 0xffffff00) >> 8;
-    }
-
-    static int getSectorCount(int location) {
-        return location & 0xff;
-    }
-
-    static Tag getAnvilTag(RandomAccessFile raf, int x, int z) throws Exception {
-        int location = getChunkLocation(raf, x, z);
-        return getAnvilTag(raf, location);
-    }
-
-    static Tag getAnvilTag(RandomAccessFile raf, int location) throws Exception {
-        int offset = getOffset(location);
-        raf.seek((long) offset * 4096L);
-        int length = raf.readInt();
-        int compressionType = (int) raf.readByte();
-        byte[] compressed = new byte[length];
-        int read = 0;
-        while (read < length) {
-            try {
-                int res = raf.read(compressed, read, length - read);
-                if (res < 0) return null;
-                read += res;
-            } catch (Exception e) {
-                System.err.println("read=" + read + " length=" + length);
-                e.printStackTrace();
-                return null;
-            }
-        }
-        InputStream inp = new ByteArrayInputStream(compressed);
-        if (compressionType == 1) {
-            inp = new GZIPInputStream(inp);
-        } else if (compressionType == 2) {
-            inp = new InflaterInputStream(inp);
-        }
-        return NBTIO.readTag(inp);
     }
 
     static Flags parseFlags(Iterator<String> iter) {

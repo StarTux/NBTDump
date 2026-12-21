@@ -1,15 +1,22 @@
 package com.cavetale.nbtdump.region;
 
+import com.github.steveice10.opennbt.NBTIO;
+import com.github.steveice10.opennbt.tag.builtin.Tag;
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.RandomAccessFile;
 import java.io.UncheckedIOException;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.InflaterInputStream;
 
 /**
  * A region file with an underlying random access file.
  */
-public final class RandomAccessRegionFile implements RegionFileHeader {
+public final class RandomAccessRegionFile implements RegionFileHeader, AutoCloseable {
+    private final File file;
     private final int regionX;
     private final int regionZ;
     private final RandomAccessFile raf;
@@ -29,17 +36,45 @@ public final class RandomAccessRegionFile implements RegionFileHeader {
         } catch (NumberFormatException nfe) {
             throw new IllegalArgumentException("filename=" + filename, nfe);
         }
+        this.file = file;
         this.raf = new RandomAccessFile(file, mode);
     }
 
-    public int getChunkLocation(final int x, final int z) {
-        final long offset = RegionFileHeader.getChunkLocationOffset(x, z);
+    public File getFile() {
+        return file;
+    }
+
+    public int getRegionX() {
+        return regionX;
+    }
+
+    public int getRegionZ() {
+        return regionZ;
+    }
+
+    public long length() {
         try {
-            raf.seek(offset);
-            return raf.readInt();
+            return raf.length();
         } catch (IOException ioe) {
             throw new UncheckedIOException(ioe);
         }
+    }
+
+    public boolean isEmpty() {
+        return length() == 0L;
+    }
+
+    public int getChunkLocation(final int x, final int z) {
+        try {
+            return readChunkLocation(x, z);
+        } catch (IOException ioe) {
+            throw new UncheckedIOException(ioe);
+        }
+    }
+
+    private int readChunkLocation(final int x, final int z) throws IOException {
+        raf.seek(RegionFileHeader.getChunkLocationOffset(x, z));
+        return raf.readInt();
     }
 
     @Override
@@ -66,6 +101,57 @@ public final class RandomAccessRegionFile implements RegionFileHeader {
         } catch (IOException ioe) {
             throw new UncheckedIOException(ioe);
         }
+    }
+
+    /**
+     * Read and decompress the tag of a chunk.
+     * @return the tag, or null if the chunk does not exist or its
+     *   data are cut short
+     */
+    public Tag readChunkTag(final int x, final int z) throws IOException {
+        final int location = readChunkLocation(x, z);
+        if (location == 0) return null;
+        raf.seek(RegionFileHeader.locationToOffset(location) * KIB);
+        final int length = raf.readInt();
+        final int compressionType = (int) raf.readByte();
+        final byte[] compressed = new byte[length];
+        int read = 0;
+        while (read < length) {
+            try {
+                final int res = raf.read(compressed, read, length - read);
+                if (res < 0) return null;
+                read += res;
+            } catch (Exception e) {
+                System.err.println("read=" + read + " length=" + length);
+                e.printStackTrace();
+                return null;
+            }
+        }
+        InputStream inp = new ByteArrayInputStream(compressed);
+        if (compressionType == 1) {
+            inp = new GZIPInputStream(inp);
+        } else if (compressionType == 2) {
+            inp = new InflaterInputStream(inp);
+        }
+        return NBTIO.readTag(inp);
+    }
+
+    /**
+     * Remove a chunk from the header.  Its sectors stay in the file
+     * until the server rewrites it.
+     */
+    public void eraseChunk(final int x, final int z) {
+        try {
+            raf.seek(RegionFileHeader.getChunkLocationOffset(x, z));
+            raf.writeInt(0);
+        } catch (IOException ioe) {
+            throw new UncheckedIOException(ioe);
+        }
+    }
+
+    @Override
+    public void close() throws IOException {
+        raf.close();
     }
 
     public void debug() throws IOException {

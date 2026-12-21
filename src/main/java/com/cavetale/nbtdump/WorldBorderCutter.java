@@ -1,9 +1,9 @@
 package com.cavetale.nbtdump;
 
+import com.cavetale.nbtdump.region.RandomAccessRegionFile;
 import com.github.steveice10.opennbt.NBTIO;
 import com.github.steveice10.opennbt.conversion.ConverterRegistry;
 import java.io.File;
-import java.io.RandomAccessFile;
 import java.util.List;
 import java.util.Map;
 
@@ -72,8 +72,8 @@ public final class WorldBorderCutter {
                 deletedRegionFiles += 1;
                 continue;
             }
-            try (RandomAccessFile raf = new RandomAccessFile(regionFile, "rw")) {
-                if (raf.length() == 0L) {
+            try (RandomAccessRegionFile region = new RandomAccessRegionFile(regionFile, "rw")) {
+                if (region.isEmpty()) {
                     System.err.println(regionFile + ": File is empty");
                     continue;
                 }
@@ -84,13 +84,10 @@ public final class WorldBorderCutter {
                         if (chunkX >= westChunk && chunkX <= eastChunk && chunkZ >= northChunk && chunkZ <= southChunk) {
                             continue;
                         }
-                        final int location = Main.getChunkLocation(raf, x, z);
-                        if (location == 0) continue;
+                        if (!region.hasChunk(x, z)) continue;
                         System.out.println(regionFile.getName() + ": Erasing Chunk " + chunkX + " " + chunkZ);
                         if (!simulate) {
-                            final long offset = 4L * (long) (x + z * 32);
-                            raf.seek(offset);
-                            raf.writeInt(0);
+                            region.eraseChunk(x, z);
                         }
                         erasedChunks += 1;
                     }
