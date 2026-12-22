@@ -130,12 +130,21 @@ public final class StructureFinder {
                                        + " DataVersion=" + chunkTag.get("DataVersion"));
                     continue;
                 }
-                for (StructureStart start : readStructureStarts(file, chunkTag)) {
+                final List<StructureStart> starts;
+                final String biome;
+                try {
+                    starts = readStructureStarts(chunkTag);
+                    biome = findTopBiome(chunkTag);
+                } catch (RuntimeException re) {
+                    System.err.println(file + ": Chunk " + x + " " + z + ": " + re
+                                       + ", DataVersion=" + chunkTag.get("DataVersion"));
+                    continue;
+                }
+                for (StructureStart start : starts) {
                     insertStructure(start);
                     structuresPerRegion += 1;
                     structureCount += 1;
                 }
-                final String biome = findTopBiome(chunkTag);
                 if (biome != null) {
                     biomeValues.add("(" + xPosNumber.intValue() + ", " + zPosNumber.intValue() + ", '" + biome + "')");
                     biomesPerRegion += 1;
@@ -172,9 +181,11 @@ public final class StructureFinder {
     /**
      * Read the structures which start in a chunk.  Their JSON keeps
      * only the id, bounding box, and children of every piece.
+     * @throws IllegalStateException if the chunk is in an outdated
+     *   format, or a structure has no pieces
      */
     @SuppressWarnings("unchecked")
-    private static List<StructureStart> readStructureStarts(final File file, final Map<String, Object> chunkTag) {
+    private static List<StructureStart> readStructureStarts(final Map<String, Object> chunkTag) {
         final Map<String, Object> structuresMap = (Map<String, Object>) chunkTag.get("structures");
         if (structuresMap == null) return List.of();
         final Map<String, Object> starts = (Map<String, Object>) structuresMap.get("starts");
@@ -185,7 +196,7 @@ public final class StructureFinder {
             final String key = (String) structureMap.get("id");
             if (key == null || key.equals("INVALID")) continue;
             if (!key.equals(entry.getKey())) {
-                throw new IllegalStateException(file + ": " + key + " != " + entry.getKey());
+                throw new IllegalStateException("Structure key " + entry.getKey() + " != " + key);
             }
             BoundingBox boundingBox = BoundingBox.EMPTY;
             for (Map<String, Object> childMap : (List<Map<String, Object>>) structureMap.get("Children")) {
@@ -193,6 +204,9 @@ public final class StructureFinder {
                 final int[] childBoundingBox = (int[]) childMap.get("BB");
                 if (childBoundingBox == null) continue;
                 boundingBox = boundingBox.union(BoundingBox.of(childBoundingBox));
+            }
+            if (boundingBox.equals(BoundingBox.EMPTY)) {
+                throw new IllegalStateException("Structure without pieces: " + key);
             }
             final int chunkX = ((Number) structureMap.get("ChunkX")).intValue();
             final int chunkZ = ((Number) structureMap.get("ChunkZ")).intValue();
